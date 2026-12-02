@@ -35,7 +35,8 @@ fun DeckDetailScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onUpdateCard: (Int, Int, String, String, List<String>) -> Unit ,
-    onDeleteCard: (Int) -> Unit
+    onDeleteCard: (Int) -> Unit,
+    onExport: () -> Unit = {}
 ) {
     if (deck == null) {
         Text("Deck not found", modifier = modifier.padding(24.dp))
@@ -98,6 +99,14 @@ fun DeckDetailScreen(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        Spacer(Modifier.height(8.dp))
+
+        OutlinedButton(
+            onClick = onExport,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Export deck")
+        }
 
         Spacer(Modifier.height(24.dp))
 
