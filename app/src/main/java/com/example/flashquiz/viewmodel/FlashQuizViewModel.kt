@@ -19,6 +19,11 @@ import kotlinx.coroutines.flow.collectLatest
 import com.example.flashquiz.data.local.DeckEntity
 import com.example.flashquiz.data.local.FlashcardEntity
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import android.net.Uri
+import com.example.flashquiz.data.model.DeckFile
+import com.example.flashquiz.data.model.CardFile
+import com.example.flashquiz.data.repository.FileStorageRepository
+import kotlinx.coroutines.CancellationException
 @OptIn(ExperimentalCoroutinesApi::class)
 class FlashQuizViewModel(
     private val repository: FlashQuizRepository
@@ -361,6 +366,81 @@ class FlashQuizViewModel(
                     answer = card.answer,
                     wrongAnswers = card.wrongAnswers
                 )
+            }
+        }
+    }
+
+    fun exportDeckToFile(
+        deckId: Int,
+        uri: Uri,
+        fileRepository: FileStorageRepository,
+        onResult: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                val deck = getDeck(deckId)
+                    ?: error("Deck not found")
+
+                val deckFile = DeckFile(
+                    name = deck.name,
+                    cards = deck.cards.map { card ->
+                        CardFile(
+                            question = card.question,
+                            answer = card.answer,
+                            wrongAnswers = card.wrongAnswers
+                        )
+                    }
+                )
+
+                fileRepository.exportDeck(uri, deckFile)
+
+                onResult("Deck exported successfully")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onResult("Export failed: ${e.message}")
+            }
+        }
+    }
+
+    fun importDeckFromFile(
+        uri: Uri,
+        fileRepository: FileStorageRepository,
+        onResult: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                val deckFile = fileRepository.importDeck(uri)
+
+                require(deckFile.name.isNotBlank()) {
+                    "Deck name is empty"
+                }
+
+                require(deckFile.cards.all {
+                    it.question.isNotBlank() &&
+                            it.answer.isNotBlank()
+                }) {
+                    "Invalid flashcards"
+                }
+
+                val deckId = repository
+                    .addDeck(deckFile.name.trim())
+                    .toInt()
+
+                deckFile.cards.forEach { card ->
+                    repository.addCard(
+                        deckId = deckId,
+                        question = card.question,
+                        answer = card.answer,
+                        wrongAnswers = card.wrongAnswers
+                    )
+                }
+
+                onResult("Deck imported successfully")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onResult("Import failed: ${e.message}")
             }
         }
     }
