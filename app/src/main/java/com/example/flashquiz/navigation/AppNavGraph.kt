@@ -22,6 +22,12 @@ import com.example.flashquiz.ui.screens.ResultScreen
 import com.example.flashquiz.ui.screens.SettingsScreen
 import com.example.flashquiz.viewmodel.FlashQuizViewModel
 import com.example.flashquiz.viewmodel.ImportViewModel
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import com.example.flashquiz.data.repository.FileStorageRepository
 
 @Composable
 fun AppNavGraph(
@@ -31,6 +37,10 @@ fun AppNavGraph(
     onThemeChange: (Boolean) -> Unit = {},
     importViewModel: ImportViewModel = viewModel()
 ) {
+    val context = LocalContext.current
+    val fileRepository = remember(context) {
+        FileStorageRepository(context.applicationContext)
+    }
     val decks by viewModel.decks.collectAsState()
     val quizState by viewModel.quizState.collectAsState()
     val flashcardState by viewModel.flashcardState.collectAsState()
@@ -45,6 +55,25 @@ fun AppNavGraph(
     ) {
 
         composable(Screen.DeckList.route) {
+
+            val importLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.OpenDocument()
+            ) { uri ->
+                if (uri != null) {
+                    viewModel.importDeckFromFile(
+                        uri = uri,
+                        fileRepository = fileRepository,
+                        onResult = { message ->
+                            Toast.makeText(
+                                context,
+                                message,
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    )
+                }
+            }
+
             DeckListScreen(
                 decks = decks,
                 onDeckClick = { id ->
@@ -66,6 +95,11 @@ fun AppNavGraph(
                 },
                 onImport = {
                     navController.navigate(Screen.Import.route)
+                },
+                onImportFile = {
+                    importLauncher.launch(
+                        arrayOf("application/json", "text/plain")
+                    )
                 }
             )
         }
@@ -80,6 +114,27 @@ fun AppNavGraph(
         ) { entry ->
             val deckId = entry.arguments?.getInt("deckId") ?: -1
             val deck = decks.find { it.id == deckId }
+
+            val exportLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.CreateDocument(
+                    "application/json"
+                )
+            ) { uri ->
+                if (uri != null) {
+                    viewModel.exportDeckToFile(
+                        deckId = deckId,
+                        uri = uri,
+                        fileRepository = fileRepository,
+                        onResult = { message ->
+                            Toast.makeText(
+                                context,
+                                message,
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    )
+                }
+            }
 
             DeckDetailScreen(
                 deck = deck,
@@ -120,6 +175,13 @@ fun AppNavGraph(
                 },
                 onDeleteCard = { cardId ->
                     viewModel.deleteCard(cardId)
+                },
+                onExport = {
+                    val fileName = deck?.name
+                        ?.replace(Regex("[^\\p{L}\\p{N}_-]"), "_")
+                        ?: "flashquiz_deck"
+
+                    exportLauncher.launch("$fileName.json")
                 }
             )
         }
