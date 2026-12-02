@@ -41,7 +41,8 @@ fun DeckListScreen(
     onUpdateDeck: (Int, String) -> Unit,
     onDeleteDeck: (Int) -> Unit,
     onSettingsClick: () -> Unit = {},
-    onImport: () -> Unit = {}
+    onImport: () -> Unit = {},
+    onImportFile: () -> Unit = {}
 ) {
     var showDialog by rememberSaveable { mutableStateOf(false) }
     var newName by rememberSaveable { mutableStateOf("") }
@@ -126,6 +127,12 @@ fun DeckListScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Import from internet")
+            }
+            OutlinedButton(
+                onClick = onImportFile,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Import from file")
             }
         }
     }
